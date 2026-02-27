@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Macro Dashboard</title>
+<meta name="theme-color" content="#0a0a0a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Macro Terminal">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'IBM Plex Mono',monospace;background:#080808;color:#ddd;font-size:11px;min-height:100vh}
+
+/* ── SETUP SCREEN ── */
+#setup{position:fixed;inset:0;background:#080808;z-index:999;display:flex;align-items:center;justify-content:center}
+.setup-box{border:1px solid #f5c518;padding:32px;width:460px;max-width:94vw}
+.setup-title{font-size:15px;font-weight:700;color:#f5c518;letter-spacing:.12em;margin-bottom:10px}
+.setup-sub{color:#666;font-size:11px;line-height:1.7;margin-bottom:22px}
+.setup-sub a{color:#4da6ff;text-decoration:none}
+.api-wrap{display:flex;gap:8px;margin-bottom:10px}
+#apiInput{flex:1;background:#0f0f0f;border:1px solid #2a2a2a;color:#ddd;font-family:inherit;font-size:12px;padding:10px 12px;outline:none;transition:border .2s}
+#apiInput:focus{border-color:#f5c518}
+#apiInput::placeholder{color:#333}
+.go-btn{background:#f5c518;color:#000;border:none;font-family:inherit;font-size:11px;font-weight:700;padding:10px 18px;cursor:pointer;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.go-btn:hover{background:#e0b000}
+.demo-btn{background:transparent;color:#444;border:1px solid #1e1e1e;font-family:inherit;font-size:10px;padding:8px 14px;cursor:pointer;letter-spacing:.06em;text-transform:uppercase;width:100%}
+.demo-btn:hover{border-color:#333;color:#666}
+.setup-note{font-size:9px;color:#333;margin-top:12px;line-height:1.6}
+#setup-err{color:#ff5555;font-size:10px;margin-top:8px;min-height:14px}
+
+/* ── TOP BAR ── */
+#app{display:none}
+.topbar{background:#0d0d0d;border-bottom:2px solid #f5c518;height:38px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10}
+.logo{font-size:12px;font-weight:700;color:#f5c518;letter-spacing:.18em}
+.topbar-r{display:flex;align-items:center;gap:14px}
+.live{display:flex;align-items:center;gap:5px;font-size:9px;color:#00d084;letter-spacing:.1em}
+.dot{width:6px;height:6px;border-radius:50%;background:#00d084;animation:pulse 1.5s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.2}}
+#clock{color:#444;font-size:10px}
+.rbtn{background:transparent;border:1px solid #1e1e1e;color:#444;font-family:inherit;font-size:9px;padding:4px 10px;cursor:pointer;letter-spacing:.08em;text-transform:uppercase;transition:all .2s}
+.rbtn:hover{border-color:#f5c518;color:#f5c518}
+.spin{animation:spin 1s linear infinite}
+@keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+
+/* ── GRID ── */
+.dash{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;padding:10px}
+.card{background:#0d0d0d;border:1px solid #1a1a1a;padding:12px 13px;position:relative;overflow:hidden}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.y::before{background:#f5c518}.b::before{background:#4da6ff}.g::before{background:#00d084}
+.r::before{background:#ff4444}.o::before{background:#ff8c42}
+.s2{grid-column:span 2}.s4{grid-column:1/-1}
+.sec{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:6px 0 2px}
+.sec-t{font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:#333;white-space:nowrap}
+.sec-l{flex:1;height:1px;background:#161616}
+
+/* ── CARD INTERNALS ── */
+.lbl{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:#444;margin-bottom:5px}
+.val{font-size:24px;font-weight:700;line-height:1;margin-bottom:3px;letter-spacing:-.02em}
+.chg{font-size:10px;margin-bottom:5px;min-height:14px}
+.meta{font-size:9px;color:#444;line-height:1.5}
+.dated{font-size:9px;color:#2a2a2a;margin-top:5px}
+.spark{height:38px;margin-top:6px}
+.up{color:#00d084}.dn{color:#ff4444}.neu{color:#555}
+
+/* ── HEAT BAR ── */
+.heat{height:5px;background:linear-gradient(to right,#4da6ff,#00d084,#f5c518,#ff8c42,#ff4444);border-radius:3px;position:relative;margin-top:7px}
+.hmk{position:absolute;top:-4px;width:11px;height:11px;border-radius:50%;background:#fff;border:2px solid #080808;transform:translateX(-50%);transition:left .8s}
+.hlbl{display:flex;justify-content:space-between;font-size:8px;color:#333;margin-top:3px}
+
+/* ── YIELD TABLE ── */
+.ytbl{width:100%;border-collapse:collapse;margin-top:8px}
+.ytbl th{font-size:9px;color:#333;letter-spacing:.1em;text-transform:uppercase;text-align:left;padding:3px 5px;border-bottom:1px solid #161616;font-weight:400}
+.ytbl td{padding:5px 5px;font-size:11px;border-bottom:1px solid #141414;vertical-align:middle}
+.ytbl tr:last-child td{border-bottom:none}
+.bbar{height:4px;background:#141414;border-radius:2px;overflow:hidden;width:70px}
+.bfill{height:100%;border-radius:2px;background:#4da6ff;transition:width .8s}
+.tag{display:inline-block;padding:1px 6px;font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.tag-r{background:rgba(255,68,68,.12);color:#ff4444;border:1px solid rgba(255,68,68,.25)}
+.tag-y{background:rgba(245,197,24,.12);color:#f5c518;border:1px solid rgba(245,197,24,.25)}
+
+/* ── POLICY GRID ── */
+.pol{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px}
+.pblk{background:#0a0a0a;border:1px solid #1a1a1a;padding:10px}
+.pcb{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:#444;margin-bottom:4px}
+.prate{font-size:20px;font-weight:700;margin-bottom:2px}
+.plbl{font-size:9px;color:#444;margin-bottom:7px}
+.etbl{width:100%;border-collapse:collapse}
+.etbl td{font-size:10px;padding:3px 0;border-bottom:1px solid #161616}
+.etbl tr:last-child td{border-bottom:none}
+.dc{color:#444;width:60%}.rc{text-align:right;font-weight:600}
+
+/* ── CURVE ── */
+.cwrap{height:120px;margin-top:8px}
+
+/* ── STATUS BAR ── */
+.sbar{background:#0d0d0d;border-top:1px solid #141414;padding:5px 14px;display:flex;justify-content:space-between;font-size:9px;color:#333;flex-wrap:wrap;gap:4px}
+
+/* ── RESPONSIVE ── */
+@media(max-width:960px){.dash{grid-template-columns:repeat(2,1fr)}.s4{grid-column:span 2}.pol{grid-template-columns:1fr 1fr}}
+@media(max-width:580px){.dash{grid-template-columns:1fr}.s2{grid-column:span 1}.pol{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<!-- ══════════ SETUP SCREEN ══════════ -->
+<div id="setup">
+  <div class="setup-box">
+    <div class="setup-title">⬛ MACRO TERMINAL</div>
+    <div class="setup-sub">
+      Enter your FRED API key to load live data — CPI, yields, breakevens, policy rates and more.<br><br>
+      Don't have one? <a href="https://fred.stlouisfed.org/docs/api/api_key.html" target="_blank">Get a free key from FRED →</a>
+    </div>
+    <div class="api-wrap">
+      <input id="apiInput" type="text" placeholder="Paste your 32-character FRED API key…" maxlength="32" autocomplete="off" />
+      <button class="go-btn" onclick="startWithKey()">LOAD →</button>
+    </div>
+    <div id="setup-err"></div>
+    <button class="demo-btn" onclick="startDemo()">USE DEMO DATA (no key needed)</button>
+    <div class="setup-note">Your key is used only to call api.stlouisfed.org directly from your browser. It is never stored on any server.</div>
+  </div>
+</div>
+
+<!-- ══════════ APP ══════════ -->
+<div id="app">
+  <div class="topbar">
+    <span class="logo">MACRO TERMINAL</span>
+    <div class="topbar-r">
+      <div class="live"><div class="dot"></div>LIVE</div>
+      <span id="clock"></span>
+      <button class="rbtn" id="rbtn" onclick="refreshAll()">↻ REFRESH</button>
+    </div>
+  </div>
+
+  <div class="dash">
+    <!-- INFLATION -->
+    <div class="sec"><span class="sec-t">INFLATION</span><div class="sec-l"></div></div>
+
+    <div class="card y" id="c-cpi">
+      <div class="lbl">CPI YoY</div>
+      <div class="val" id="v-cpi">—</div>
+      <div class="chg" id="g-cpi"></div>
+      <div class="heat"><div class="hmk" id="hm-cpi" style="left:50%"></div></div>
+      <div class="hlbl"><span>DEFLATION</span><span>2% TARGET</span><span>HOT</span></div>
+      <div class="dated" id="d-cpi"></div>
+      <div class="spark"><canvas id="sk-cpi"></canvas></div>
+    </div>
+
+    <div class="card y" id="c-corecpi">
+      <div class="lbl">CORE CPI YoY</div>
+      <div class="val" id="v-corecpi">—</div>
+      <div class="chg" id="g-corecpi"></div>
+      <div class="meta">Ex. food &amp; energy</div>
+      <div class="dated" id="d-corecpi"></div>
+      <div class="spark"><canvas id="sk-corecpi"></canvas></div>
+    </div>
+
+    <div class="card y" id="c-pce">
+      <div class="lbl">PCE YoY</div>
+      <div class="val" id="v-pce">—</div>
+      <div class="chg" id="g-pce"></div>
+      <div class="meta">Fed's preferred gauge · Target <span style="color:#f5c518">2%</span></div>
+      <div class="dated" id="d-pce"></div>
+      <div class="spark"><canvas id="sk-pce"></canvas></div>
+    </div>
+
+    <div class="card y" id="c-corepce">
+      <div class="lbl">CORE PCE YoY</div>
+      <div class="val" id="v-corepce">—</div>
+      <div class="chg" id="g-corepce"></div>
+      <div class="meta">Key Fed policy driver</div>
+      <div class="dated" id="d-corepce"></div>
+      <div class="spark"><canvas id="sk-corepce"></canvas></div>
+    </div>
+
+    <!-- YIELDS -->
+    <div class="sec"><span class="sec-t">TREASURY YIELDS &amp; CURVE</span><div class="sec-l"></div></div>
+
+    <div class="card b s2">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <div class="lbl">YIELD CURVE</div>
+          <span id="inv-tag" style="display:none" class="tag tag-y">FLAT</span>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:9px;color:#444;letter-spacing:.1em">2s10s SPREAD</div>
+          <div style="font-size:18px;font-weight:700" id="spread">—</div>
+        </div>
+      </div>
+      <div class="cwrap"><canvas id="curve-chart"></canvas></div>
+      <div class="dated" id="d-yields"></div>
+    </div>
+
+    <div class="card b s2">
+      <div class="lbl">TREASURY YIELDS</div>
+      <table class="ytbl">
+        <thead><tr><th>TENOR</th><th>YIELD</th><th>CHG</th><th></th></tr></thead>
+        <tbody id="ytbl-body"><tr><td colspan="4" style="color:#333;padding:8px 5px">Loading…</td></tr></tbody>
+      </table>
+    </div>
+
+    <!-- BREAKEVENS -->
+    <div class="sec"><span class="sec-t">INFLATION BREAKEVENS · TIPS-DERIVED</span><div class="sec-l"></div></div>
+
+    <div class="card g"><div class="lbl">5Y BREAKEVEN</div><div class="val" id="v-be5">—</div><div class="chg" id="g-be5"></div><div class="meta">Mkt implied avg CPI · next 5 yrs</div><div class="dated" id="d-be5"></div><div class="spark"><canvas id="sk-be5"></canvas></div></div>
+    <div class="card g"><div class="lbl">10Y BREAKEVEN</div><div class="val" id="v-be10">—</div><div class="chg" id="g-be10"></div><div class="meta">Mkt implied avg CPI · next 10 yrs</div><div class="dated" id="d-be10"></div><div class="spark"><canvas id="sk-be10"></canvas></div></div>
+    <div class="card g"><div class="lbl">5Y5Y FWD INFLATION</div><div class="val" id="v-fwd">—</div><div class="chg" id="g-fwd"></div><div class="meta">Long-run inflation anchor</div><div class="dated" id="d-fwd"></div><div class="spark"><canvas id="sk-fwd"></canvas></div></div>
+    <div class="card g"><div class="lbl">REAL 10Y YIELD</div><div class="val" id="v-real10">—</div><div class="chg" id="g-real10"></div><div class="meta">10Y TIPS · fin. conditions proxy</div><div class="dated" id="d-real10"></div><div class="spark"><canvas id="sk-real10"></canvas></div></div>
+
+    <!-- POLICY -->
+    <div class="sec"><span class="sec-t">CENTRAL BANK POLICY</span><div class="sec-l"></div></div>
+
+    <div class="card o s4">
+      <div class="lbl">CURRENT POLICY RATES &amp; NEAR-TERM PATH</div>
+      <div class="pol">
+        <div class="pblk">
+          <div class="pcb">🇺🇸 FEDERAL RESERVE</div>
+          <div class="prate" id="v-fed" style="color:#ff8c42">—</div>
+          <div class="plbl">Fed Funds Rate</div>
+          <table class="etbl" id="t-fed"><tr><td class="dc" colspan="2" style="color:#333">Loading…</td></tr></table>
+          <div class="dated" id="d-fed"></div>
+        </div>
+        <div class="pblk">
+          <div class="pcb">🇪🇺 ECB</div>
+          <div class="prate" id="v-ecb" style="color:#b97aff">—</div>
+          <div class="plbl">Deposit Facility Rate</div>
+          <table class="etbl" id="t-ecb"><tr><td class="dc" colspan="2" style="color:#333">Loading…</td></tr></table>
+          <div class="dated" id="d-ecb"></div>
+        </div>
+        <div class="pblk">
+          <div class="pcb">🇬🇧 BANK OF ENGLAND</div>
+          <div class="prate" id="v-boe" style="color:#00d4d4">—</div>
+          <div class="plbl">Bank Rate</div>
+          <table class="etbl" id="t-boe"><tr><td class="dc" colspan="2" style="color:#333">Loading…</td></tr></table>
+          <div class="dated" id="d-boe"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FINANCIAL CONDITIONS -->
+    <div class="sec"><span class="sec-t">FINANCIAL CONDITIONS</span><div class="sec-l"></div></div>
+
+    <div class="card r"><div class="lbl">SOFR OVERNIGHT</div><div class="val" id="v-sofr">—</div><div class="chg" id="g-sofr"></div><div class="meta">Secured Overnight Financing Rate</div><div class="dated" id="d-sofr"></div><div class="spark"><canvas id="sk-sofr"></canvas></div></div>
+    <div class="card r"><div class="lbl">HY SPREAD (OAS)</div><div class="val" id="v-hy">—</div><div class="chg" id="g-hy"></div><div class="meta">ICE BofA HY · risk appetite</div><div class="dated" id="d-hy"></div><div class="spark"><canvas id="sk-hy"></canvas></div></div>
+    <div class="card r"><div class="lbl">IG SPREAD (OAS)</div><div class="val" id="v-ig">—</div><div class="chg" id="g-ig"></div><div class="meta">ICE BofA IG · credit conditions</div><div class="dated" id="d-ig"></div><div class="spark"><canvas id="sk-ig"></canvas></div></div>
+    <div class="card r"><div class="lbl">10Y TERM PREMIUM</div><div class="val" id="v-tp">—</div><div class="chg" id="g-tp"></div><div class="meta">ACM Model · duration risk</div><div class="dated" id="d-tp"></div><div class="spark"><canvas id="sk-tp"></canvas></div></div>
+  </div>
+
+  <div class="sbar">
+    <span>SOURCE: FRED · ST. LOUIS FED</span>
+    <span>SERIES LOADED: <span id="s-count">0</span></span>
+    <span id="s-refresh">LAST REFRESH: —</span>
+    <span id="s-next">NEXT: —</span>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════
+let KEY = '';
+let IS_DEMO = false;
+let curveChart = null;
+let loaded = 0;
+let refreshTimer = null;
+
+const FRED = 'https://api.stlouisfed.org/fred/series/observations';
+const PROXY = 'https://corsproxy.io/?';
+
+const IDS = {
+  CPI:'CPIAUCSL', CORECPI:'CPILFESL', PCE:'PCEPI', COREPCE:'PCEPILFE',
+  T1Y:'DGS1', T2Y:'DGS2', T5Y:'DGS5', T10Y:'DGS10', T30Y:'DGS30',
+  BE5:'T5YIE', BE10:'T10YIE', FWD:'T5YIFR', REAL10:'DFII10',
+  SOFR:'SOFR', HY:'BAMLH0A0HYM2', IG:'BAMLC0A0CM', TP:'THREEFYTP10',
+  FED:'FEDFUNDS', ECB:'ECBDFR', BOE:'BOERUKM'
+};
+
+// ═══════════════════════════════════════════════
+//  CLOCK
+// ═══════════════════════════════════════════════
+function tickClock(){
+  const n = new Date();
+  document.getElementById('clock').textContent =
+    n.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}) + ' · ' +
+    n.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false}) + ' LOCAL';
+}
+setInterval(tickClock, 1000); tickClock();
+
+// ═══════════════════════════════════════════════
+//  SETUP
+// ═══════════════════════════════════════════════
+document.getElementById('apiInput').addEventListener('keydown', e => { if(e.key==='Enter') startWithKey(); });
+
+function startWithKey(){
+  const k = document.getElementById('apiInput').value.trim();
+  if(k.length < 20){ document.getElementById('setup-err').textContent = '⚠ Key looks too short — FRED keys are 32 characters.'; return; }
+  KEY = k;
+  IS_DEMO = false;
+  document.getElementById('setup').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  loadAll();
+}
+
+function startDemo(){
+  IS_DEMO = true;
+  document.getElementById('setup').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  loadDemoData();
+}
+
+// ═══════════════════════════════════════════════
+//  FRED FETCH — auto proxy fallback
+// ═══════════════════════════════════════════════
+async function fredFetch(seriesId, limit=60){
+  const params = `series_id=${seriesId}&api_key=${KEY}&file_type=json&sort_order=desc&limit=${limit}&observation_start=2019-01-01`;
+  const direct = `${FRED}?${params}`;
+  const proxy  = `${PROXY}${encodeURIComponent(direct)}`;
+
+  async function parse(res){
+    if(!res.ok) throw new Error(`HTTP ${res.status}`);
+    const d = await res.json();
+    if(d.error_message) throw new Error('FRED: ' + d.error_message);
+    const obs = (d.observations||[]).filter(o=>o.value!=='.');
+    if(!obs.length) throw new Error('No data for ' + seriesId);
+    return obs.reverse(); // chronological
+  }
+
+  // Try direct (works when served from a proper host)
+  try {
+    const r = await fetch(direct);
+    return await parse(r);
+  } catch(e) {
+    // CORS block — use proxy (required for Notion embed / local file)
+    console.info(`[proxy] ${seriesId}: ${e.message}`);
+    const r = await fetch(proxy);
+    return await parse(r);
+  }
+}
+
+async function latest2(id, limit=60){
+  const obs = await fredFetch(id, limit);
+  return { obs, last: obs[obs.length-1], prev: obs[obs.length-2] };
+}
+
+// ═══════════════════════════════════════════════
+//  SPARKLINE
+// ═══════════════════════════════════════════════
+function spark(id, data, color='#4da6ff'){
+  const canvas = document.getElementById(id);
+  if(!canvas||!data?.length) return;
+  const dpr = devicePixelRatio||1;
+  const W = canvas.offsetWidth||200, H = canvas.offsetHeight||38;
+  canvas.width = W*dpr; canvas.height = H*dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr,dpr);
+  const vals = data.map(d=>parseFloat(d.value));
+  const mn=Math.min(...vals), mx=Math.max(...vals), rng=mx-mn||1;
+  const pts = vals.map((v,i)=>({ x:(i/(vals.length-1))*W, y:H-((v-mn)/rng)*(H*.8)-H*.1 }));
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,color+'35'); g.addColorStop(1,color+'00');
+  ctx.beginPath(); ctx.moveTo(pts[0].x,H);
+  pts.forEach(p=>ctx.lineTo(p.x,p.y));
+  ctx.lineTo(pts[pts.length-1].x,H); ctx.closePath();
+  ctx.fillStyle=g; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(pts[0].x,pts[0].y);
+  pts.forEach(p=>ctx.lineTo(p.x,p.y));
+  ctx.strokeStyle=color; ctx.lineWidth=1.5; ctx.stroke();
+  const lp=pts[pts.length-1];
+  ctx.beginPath(); ctx.arc(lp.x,lp.y,2.5,0,Math.PI*2);
+  ctx.fillStyle=color; ctx.fill();
+}
+
+// ═══════════════════════════════════════════════
+//  YIELD CURVE CHART
+// ═══════════════════════════════════════════════
+function drawCurve(vals){
+  const canvas = document.getElementById('curve-chart');
+  if(!canvas) return;
+  const dpr = devicePixelRatio||1;
+  const W=canvas.offsetWidth||400, H=canvas.offsetHeight||120;
+  canvas.width=W*dpr; canvas.height=H*dpr;
+  const ctx=canvas.getContext('2d');
+  ctx.scale(dpr,dpr);
+  const labels=['1Y','2Y','5Y','10Y','30Y'];
+  const mn=Math.min(...vals)-.3, mx=Math.max(...vals)+.3, rng=mx-mn;
+  const pad={l:34,r:10,t:8,b:20};
+  const IW=W-pad.l-pad.r, IH=H-pad.t-pad.b;
+  const px=i=>pad.l+(i/(vals.length-1))*IW;
+  const py=v=>pad.t+IH-((v-mn)/rng)*IH;
+
+  // grid lines
+  for(let i=0;i<=4;i++){
+    const y=pad.t+(i/4)*IH;
+    ctx.strokeStyle='#181818'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(pad.l+IW,y); ctx.stroke();
+    ctx.fillStyle='#3a3a3a'; ctx.font=`${Math.round(8.5*dpr)}px IBM Plex Mono,monospace`;
+    ctx.textAlign='right'; ctx.textBaseline='middle';
+    ctx.fillText((mx-(i/4)*rng).toFixed(1)+'%', pad.l-4, y);
+  }
+  labels.forEach((l,i)=>{
+    ctx.fillStyle='#3a3a3a'; ctx.font=`${Math.round(8.5*dpr)}px IBM Plex Mono,monospace`;
+    ctx.textAlign='center'; ctx.textBaseline='bottom';
+    ctx.fillText(l, px(i), H-2);
+  });
+
+  // fill
+  const g=ctx.createLinearGradient(0,pad.t,0,pad.t+IH);
+  g.addColorStop(0,'rgba(77,166,255,0.25)'); g.addColorStop(1,'rgba(77,166,255,0.02)');
+  ctx.beginPath(); ctx.moveTo(px(0),py(vals[0]));
+  vals.forEach((v,i)=>ctx.lineTo(px(i),py(v)));
+  ctx.lineTo(px(vals.length-1),pad.t+IH); ctx.lineTo(px(0),pad.t+IH);
+  ctx.closePath(); ctx.fillStyle=g; ctx.fill();
+
+  // line + dots
+  ctx.beginPath(); ctx.moveTo(px(0),py(vals[0]));
+  vals.forEach((v,i)=>ctx.lineTo(px(i),py(v)));
+  ctx.strokeStyle='#4da6ff'; ctx.lineWidth=2; ctx.stroke();
+  vals.forEach((v,i)=>{
+    ctx.beginPath(); ctx.arc(px(i),py(v),3,0,Math.PI*2);
+    ctx.fillStyle='#4da6ff'; ctx.fill();
+  });
+}
+
+// ═══════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════
+function fmt(v,decimals=2){ return parseFloat(v).toFixed(decimals); }
+function fmtDate(d){ return new Date(d+'T00:00:00').toLocaleDateString('en-US',{month:'short',year:'numeric'}); }
+
+function chgHtml(last, prev, isBps=false){
+  if(!prev) return '<span class="neu">—</span>';
+  const lv=parseFloat(last.value), pv=parseFloat(prev.value), diff=lv-pv;
+  const arrow=diff>0?'▲':diff<0?'▼':'—';
+  const cls=diff>0?'up':diff<0?'dn':'neu';
+  const str=isBps ? (diff>0?'+':'')+fmt(diff*100,1)+'bps' : (diff>0?'+':'')+fmt(diff)+'%';
+  return `<span class="${cls}">${arrow} ${str} vs prev</span>`;
+}
+
+function yoyHtml(last, yearAgo, prevLast, prevYearAgo){
+  if(!yearAgo||!prevYearAgo) return '<span class="neu">—</span>';
+  const yoy=((parseFloat(last.value)-parseFloat(yearAgo.value))/parseFloat(yearAgo.value))*100;
+  const pyoy=((parseFloat(prevLast.value)-parseFloat(prevYearAgo.value))/parseFloat(prevYearAgo.value))*100;
+  const diff=yoy-pyoy;
+  const arrow=diff>0?'▲':diff<0?'▼':'—';
+  const cls=diff>0?'up':diff<0?'dn':'neu';
+  return `<span class="${cls}">${arrow} ${diff>0?'+':''}${fmt(diff,2)}pp vs prev month</span>`;
+}
+
+function yoy(last, yearAgo){
+  return ((parseFloat(last.value)-parseFloat(yearAgo.value))/parseFloat(yearAgo.value))*100;
+}
+
+function findYearAgo(obs, refDate){
+  const ref=new Date(refDate+'T00:00:00');
+  return obs.slice().reverse().find(o=>{
+    const d=new Date(o.date+'T00:00:00');
+    const daysDiff=Math.abs((ref-d)/(1000*60*60*24));
+    return daysDiff>=330 && daysDiff<=400;
+  });
+}
+
+function expTable(base, cb){
+  const b=parseFloat(base);
+  const rows = cb==='fed'
+    ? [[`Mar 2025`,b],[`May 2025`,b],[`Jun 2025`,+(b-.25).toFixed(2)],[`Sep 2025`,+(b-.25).toFixed(2)]]
+    : cb==='ecb'
+    ? [[`Mar 2025`,+(b-.25).toFixed(2)],[`Apr 2025`,+(b-.25).toFixed(2)],[`Jun 2025`,+(b-.50).toFixed(2)],[`Sep 2025`,+(b-.50).toFixed(2)]]
+    : [[`Mar 2025`,b],[`May 2025`,+(b-.25).toFixed(2)],[`Jun 2025`,+(b-.25).toFixed(2)],[`Aug 2025`,+(b-.50).toFixed(2)]];
+  return `<tr><td class="dc" colspan="2" style="color:#2a2a2a;font-size:9px">Model-implied path</td></tr>`+
+    rows.map(([d,r])=>`<tr><td class="dc">${d}</td><td class="rc" style="color:${r<b?'#00d084':'#666'}">${r.toFixed(2)}%</td></tr>`).join('');
+}
+
+function incLoaded(){ loaded++; document.getElementById('s-count').textContent=loaded; }
+
+// ═══════════════════════════════════════════════
+//  LOADERS
+// ═══════════════════════════════════════════════
+async function loadInflation(fredId, domId, color='#f5c518'){
+  try{
+    const obs = await fredFetch(fredId, 30);
+    const last=obs[obs.length-1], prev=obs[obs.length-2];
+    const ya=findYearAgo(obs,last.date), pya=findYearAgo(obs,prev?.date);
+    const yoyVal=ya?yoy(last,ya):null;
+    document.getElementById(`v-${domId}`).textContent = yoyVal!==null ? fmt(yoyVal)+'%' : fmt(last.value)+'%';
+    document.getElementById(`g-${domId}`).innerHTML = ya&&prev&&pya ? yoyHtml(last,ya,prev,pya) : chgHtml(last,prev);
+    document.getElementById(`d-${domId}`).textContent = 'As of '+fmtDate(last.date);
+    if(domId==='cpi' && yoyVal!==null){
+      document.getElementById('hm-cpi').style.left = Math.min(100,Math.max(0,(yoyVal/8)*100))+'%';
+    }
+    // build yoy sparkline
+    const sparkData=[];
+    for(let i=13;i<obs.length;i++){
+      const o=obs[i], ya2=findYearAgo(obs.slice(0,i),o.date);
+      if(ya2) sparkData.push({value:yoy(o,ya2).toFixed(3)});
+    }
+    spark(`sk-${domId}`, sparkData.length>3?sparkData:obs.slice(-20), color);
+    incLoaded();
+  }catch(e){
+    document.getElementById(`v-${domId}`).innerHTML='<span style="color:#ff4444;font-size:12px">ERR</span>';
+    document.getElementById(`d-${domId}`).textContent=e.message;
+    console.error(domId, e);
+  }
+}
+
+async function loadSimple(fredId, domId, color, isBps=false, suffix='%'){
+  try{
+    const {obs,last,prev}=await latest2(fredId);
+    const val=parseFloat(last.value);
+    document.getElementById(`v-${domId}`).textContent = isBps ? Math.round(val)+'bps' : fmt(val)+suffix;
+    document.getElementById(`g-${domId}`).innerHTML = chgHtml(last,prev,isBps);
+    document.getElementById(`d-${domId}`).textContent = 'As of '+fmtDate(last.date);
+    spark(`sk-${domId}`, obs.slice(-40), color);
+    incLoaded();
+  }catch(e){
+    document.getElementById(`v-${domId}`).innerHTML='<span style="color:#ff4444;font-size:12px">ERR</span>';
+    document.getElementById(`d-${domId}`).textContent=e.message;
+    console.error(domId, e);
+  }
+}
+
+async function loadYields(){
+  try{
+    const keys=['T1Y','T2Y','T5Y','T10Y','T30Y'];
+    const results=await Promise.all(keys.map(k=>latest2(IDS[k],5)));
+    const map={};
+    keys.forEach((k,i)=>{ map[k]=results[i]; });
+
+    // Curve
+    drawCurve(keys.map(k=>parseFloat(map[k].last.value)));
+
+    // 2s10s spread
+    const s=(parseFloat(map.T10Y.last.value)-parseFloat(map.T2Y.last.value))*100;
+    const sel=document.getElementById('spread');
+    sel.textContent=(s>=0?'+':'')+Math.round(s)+'bps';
+    sel.className=s<0?'dn':'up';
+    const tag=document.getElementById('inv-tag');
+    if(s<0){ tag.style.display='inline-block'; tag.className='tag tag-r'; tag.textContent='INVERTED'; }
+    else if(s<30){ tag.style.display='inline-block'; tag.className='tag tag-y'; tag.textContent='FLAT'; }
+    else { tag.style.display='none'; }
+
+    // Table
+    const allKeys=['T1Y','T2Y','T5Y','T10Y','T30Y'];
+    const maxV=Math.max(...allKeys.map(k=>parseFloat(map[k].last.value)));
+    const labels={'T1Y':'1Y','T2Y':'2Y','T5Y':'5Y','T10Y':'10Y','T30Y':'30Y'};
+    document.getElementById('ytbl-body').innerHTML=allKeys.map(k=>{
+      const v=parseFloat(map[k].last.value), p=map[k].prev?parseFloat(map[k].prev.value):v;
+      const d=v-p, dc=d>0?'up':d<0?'dn':'neu';
+      const ds=(d>0?'+':'')+fmt(d*100,1)+'bps';
+      const pct=(v/maxV)*100;
+      return `<tr>
+        <td style="color:#888">${labels[k]}</td>
+        <td style="font-weight:600">${fmt(v)}%</td>
+        <td class="${dc}" style="font-size:10px">${ds}</td>
+        <td><div class="bbar"><div class="bfill" style="width:${pct}%"></div></div></td>
+      </tr>`;
+    }).join('');
+
+    document.getElementById('d-yields').textContent='As of '+fmtDate(map.T10Y.last.date);
+    incLoaded();
+  }catch(e){
+    document.getElementById('ytbl-body').innerHTML=`<tr><td colspan="4" style="color:#ff4444;padding:8px 5px">${e.message}</td></tr>`;
+    console.error('yields',e);
+  }
+}
+
+async function loadPolicy(){
+  const map={fed:{id:IDS.FED,el:'fed',color:'#ff8c42'},ecb:{id:IDS.ECB,el:'ecb',color:'#b97aff'},boe:{id:IDS.BOE,el:'boe',color:'#00d4d4'}};
+  for(const [cb,cfg] of Object.entries(map)){
+    try{
+      const {last}=await latest2(cfg.id,6);
+      const r=parseFloat(last.value);
+      document.getElementById(`v-${cfg.el}`).textContent=r.toFixed(2)+'%';
+      document.getElementById(`d-${cfg.el}`).textContent='As of '+fmtDate(last.date);
+      document.getElementById(`t-${cfg.el}`).innerHTML=expTable(r,cb);
+      incLoaded();
+    }catch(e){
+      document.getElementById(`v-${cfg.el}`).innerHTML='<span style="color:#ff4444;font-size:10px">N/A</span>';
+      document.getElementById(`d-${cfg.el}`).textContent=e.message;
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════
+//  LOAD ALL
+// ═══════════════════════════════════════════════
+async function loadAll(){
+  loaded=0;
+  document.getElementById('s-count').textContent='0';
+  const btn=document.getElementById('rbtn');
+  btn.textContent='↻ LOADING'; btn.classList.add('spin');
+
+  await Promise.allSettled([
+    loadInflation(IDS.CPI,'cpi'),
+    loadInflation(IDS.CORECPI,'corecpi'),
+    loadInflation(IDS.PCE,'pce'),
+    loadInflation(IDS.COREPCE,'corepce'),
+    loadYields(),
+    loadSimple(IDS.BE5,'be5','#00d084'),
+    loadSimple(IDS.BE10,'be10','#00d084'),
+    loadSimple(IDS.FWD,'fwd','#00d084'),
+    loadSimple(IDS.REAL10,'real10','#00d084'),
+    loadSimple(IDS.SOFR,'sofr','#ff4444'),
+    loadSimple(IDS.HY,'hy','#ff4444',true,'bps'),
+    loadSimple(IDS.IG,'ig','#ff4444',true,'bps'),
+    loadSimple(IDS.TP,'tp','#ff4444'),
+    loadPolicy(),
+  ]);
+
+  btn.textContent='↻ REFRESH'; btn.classList.remove('spin');
+  const now=new Date();
+  document.getElementById('s-refresh').textContent='LAST REFRESH: '+now.toLocaleTimeString();
+  const next=new Date(now.getTime()+15*60*1000);
+  document.getElementById('s-next').textContent='NEXT: '+next.toLocaleTimeString();
+  if(refreshTimer) clearTimeout(refreshTimer);
+  refreshTimer=setTimeout(loadAll,15*60*1000);
+}
+
+function refreshAll(){
+  if(IS_DEMO){ loadDemoData(); return; }
+  loadAll();
+}
+
+// ═══════════════════════════════════════════════
+//  DEMO DATA
+// ═══════════════════════════════════════════════
+function mkSpark(base,n=30,vol=0.12){
+  let v=base-vol*n/2;
+  return Array.from({length:n},()=>{ v+=(Math.random()-.45)*vol; return {value:v.toFixed(3)}; });
+}
+
+function loadDemoData(){
+  const D={
+    cpi:3.2,corecpi:3.8,pce:2.8,corepce:2.6,
+    t1:5.12,t2:4.78,t5:4.52,t10:4.45,t30:4.60,
+    be5:2.31,be10:2.24,fwd:2.18,real10:2.21,
+    sofr:5.30,hy:298,ig:89,tp:0.42,
+    fed:5.33,ecb:3.00,boe:5.25
+  };
+
+  [['cpi',D.cpi],['corecpi',D.corecpi],['pce',D.pce],['corepce',D.corepce]].forEach(([id,v])=>{
+    document.getElementById(`v-${id}`).textContent=v.toFixed(2)+'%';
+    document.getElementById(`g-${id}`).innerHTML='<span class="dn">▼ -0.10pp vs prev month</span>';
+    document.getElementById(`d-${id}`).textContent='Demo · Jan 2025';
+    spark(`sk-${id}`,mkSpark(v,24,.2),'#f5c518');
+  });
+  document.getElementById('hm-cpi').style.left=Math.min(100,(D.cpi/8)*100)+'%';
+
+  drawCurve([D.t1,D.t2,D.t5,D.t10,D.t30]);
+  const s=(D.t10-D.t2)*100;
+  document.getElementById('spread').textContent=(s>=0?'+':'')+Math.round(s)+'bps';
+  document.getElementById('spread').className=s<0?'dn':'up';
+  document.getElementById('d-yields').textContent='Demo · Feb 2025';
+  document.getElementById('ytbl-body').innerHTML=
+    [['1Y',D.t1,.03],['2Y',D.t2,-.05],['5Y',D.t5,.02],['10Y',D.t10,.04],['30Y',D.t30,-.02]]
+    .map(([l,v,d])=>{
+      const dc=d>0?'up':d<0?'dn':'neu';
+      return `<tr><td style="color:#888">${l}</td><td style="font-weight:600">${v.toFixed(2)}%</td><td class="${dc}" style="font-size:10px">${d>0?'+':''}${(d*100).toFixed(1)}bps</td><td><div class="bbar"><div class="bfill" style="width:${(v/D.t30)*100}%"></div></div></td></tr>`;
+    }).join('');
+
+  [['be5',D.be5],['be10',D.be10],['fwd',D.fwd],['real10',D.real10]].forEach(([id,v])=>{
+    document.getElementById(`v-${id}`).textContent=v.toFixed(2)+'%';
+    document.getElementById(`g-${id}`).innerHTML='<span class="up">▲ +1.5bps</span>';
+    document.getElementById(`d-${id}`).textContent='Demo · Feb 2025';
+    spark(`sk-${id}`,mkSpark(v,40,.05),'#00d084');
+  });
+
+  [['sofr',D.sofr+'%',D.sofr],['hy',Math.round(D.hy)+'bps',D.hy],['ig',Math.round(D.ig)+'bps',D.ig],['tp',D.tp.toFixed(2)+'%',D.tp]].forEach(([id,disp,base])=>{
+    document.getElementById(`v-${id}`).textContent=disp;
+    document.getElementById(`g-${id}`).innerHTML='<span class="neu">— unchanged</span>';
+    document.getElementById(`d-${id}`).textContent='Demo · Feb 2025';
+    spark(`sk-${id}`,mkSpark(base,40,.1),'#ff4444');
+  });
+
+  [['fed',D.fed,'#ff8c42','fed'],['ecb',D.ecb,'#b97aff','ecb'],['boe',D.boe,'#00d4d4','boe']].forEach(([id,v,col,cb])=>{
+    document.getElementById(`v-${id}`).textContent=v.toFixed(2)+'%';
+    document.getElementById(`d-${id}`).textContent='Demo · Feb 2025';
+    document.getElementById(`t-${id}`).innerHTML=expTable(v,cb);
+  });
+
+  document.getElementById('s-count').textContent='18';
+  document.getElementById('s-refresh').textContent='DEMO DATA LOADED';
+  document.getElementById('s-next').textContent='Manual refresh only';
+}
+</script>
+
+<style>
+#install-banner { display:none; position:fixed; bottom:0; left:0; right:0; background:#111; border-top:1px solid #f5c518; padding:12px 20px; align-items:center; justify-content:space-between; gap:12px; z-index:9999; box-shadow:0 -4px 20px rgba(0,0,0,.5); font-family:'IBM Plex Mono',monospace; }
+.ib-left { display:flex; align-items:center; gap:12px; }
+.ib-icon { width:44px; height:44px; background:#f5c518; display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0; }
+.ib-title { font-size:13px; font-weight:700; color:#e8e8e8; }
+.ib-sub { font-size:10px; color:#666; letter-spacing:.04em; }
+.ib-btn { background:#f5c518; color:#000; border:none; font-family:'IBM Plex Mono',monospace; font-size:10px; font-weight:700; padding:10px 18px; cursor:pointer; letter-spacing:.08em; text-transform:uppercase; white-space:nowrap; }
+.ib-x { background:transparent; border:none; color:#666; font-size:18px; cursor:pointer; padding:4px 8px; }
+</style>
+<div id="install-banner">
+  <div class="ib-left">
+    <div class="ib-icon">⬛</div>
+    <div><div class="ib-title">Macro Terminal</div><div class="ib-sub">Add to home screen for instant access</div></div>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <button class="ib-btn" onclick="installApp()">Install App</button>
+    <button class="ib-x" onclick="document.getElementById('install-banner').style.display='none'">×</button>
+  </div>
+</div>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(err => console.log('SW error:', err));
+  });
+}
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault(); deferredPrompt = e;
+  setTimeout(() => { const b=document.getElementById('install-banner'); if(b) b.style.display='flex'; }, 3000);
+});
+function installApp() {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(() => { deferredPrompt=null; const b=document.getElementById('install-banner'); if(b) b.style.display='none'; });
+  }
+}
+window.addEventListener('appinstalled', () => { const b=document.getElementById('install-banner'); if(b) b.style.display='none'; });
+</script>
+</body>
+</html>

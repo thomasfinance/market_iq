@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Market Conditions — IB/PE Dashboard</title>
+<meta name="theme-color" content="#f7f6f3">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Market IQ">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #f7f6f3;
+  --bg2:      #ffffff;
+  --bg3:      #f0efe9;
+  --bg4:      #e8e7e0;
+  --border:   #e2e0d8;
+  --border2:  #d4d2c8;
+  --text:     #1a1916;
+  --text2:    #6b6860;
+  --text3:    #9b9890;
+  --green:    #1a7a4a;
+  --green-bg: #edf7f1;
+  --red:      #c0392b;
+  --red-bg:   #fdf0ee;
+  --amber:    #b45309;
+  --amber-bg: #fef3e2;
+  --blue:     #1d4ed8;
+  --blue-bg:  #eff4ff;
+  --slate:    #374151;
+  --accent:   #2d2c29;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Geist Mono', monospace;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 11px;
+  line-height: 1.4;
+  min-height: 100vh;
+}
+
+/* ── SETUP ── */
+#setup {
+  position: fixed; inset: 0; background: var(--bg);
+  z-index: 999; display: flex; align-items: center; justify-content: center;
+}
+.setup-box {
+  background: var(--bg2); border: 1px solid var(--border2);
+  padding: 36px 40px; width: 480px; max-width: 95vw;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.07);
+}
+.setup-eyebrow {
+  font-size: 9px; letter-spacing: .18em; text-transform: uppercase;
+  color: var(--text3); margin-bottom: 10px;
+}
+.setup-title {
+  font-family: 'Lora', serif; font-size: 22px; font-weight: 600;
+  color: var(--text); margin-bottom: 6px; letter-spacing: -.01em;
+}
+.setup-sub {
+  color: var(--text2); font-size: 11px; line-height: 1.7;
+  margin-bottom: 24px; font-family: 'Lora', serif;
+}
+.setup-sub a { color: var(--blue); text-decoration: none; }
+.inp-row { display: flex; gap: 8px; margin-bottom: 8px; }
+.inp {
+  flex: 1; background: var(--bg); border: 1px solid var(--border2);
+  color: var(--text); font-family: 'Geist Mono', monospace; font-size: 11px;
+  padding: 9px 12px; outline: none; transition: border .2s;
+}
+.inp:focus { border-color: var(--accent); }
+.inp::placeholder { color: var(--text3); }
+.btn-primary {
+  background: var(--accent); color: #fff; border: none;
+  font-family: 'Geist Mono', monospace; font-size: 10px; font-weight: 600;
+  letter-spacing: .08em; padding: 9px 18px; cursor: pointer;
+  text-transform: uppercase; white-space: nowrap; transition: opacity .2s;
+}
+.btn-primary:hover { opacity: .85; }
+.btn-ghost {
+  background: transparent; color: var(--text3); border: 1px solid var(--border);
+  font-family: 'Geist Mono', monospace; font-size: 10px; padding: 7px 14px;
+  cursor: pointer; letter-spacing: .06em; text-transform: uppercase;
+  width: 100%; transition: all .2s;
+}
+.btn-ghost:hover { border-color: var(--border2); color: var(--text2); }
+#setup-err { color: var(--red); font-size: 10px; min-height: 16px; margin-bottom: 6px; }
+.setup-note { font-size: 9px; color: var(--text3); margin-top: 12px; line-height: 1.6; }
+
+/* ── APP ── */
+#app { display: none; }
+
+/* ── HEADER ── */
+.header {
+  background: var(--bg2); border-bottom: 1px solid var(--border);
+  padding: 0 20px; height: 44px;
+  display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 10;
+}
+.header-left { display: flex; align-items: center; gap: 14px; }
+.header-title {
+  font-family: 'Lora', serif; font-size: 14px; font-weight: 600;
+  color: var(--text); letter-spacing: -.01em;
+}
+.header-sep { color: var(--border2); }
+.header-sub { font-size: 9px; color: var(--text3); letter-spacing: .1em; text-transform: uppercase; }
+.header-right { display: flex; align-items: center; gap: 12px; }
+.live-pill {
+  display: flex; align-items: center; gap: 5px;
+  background: var(--green-bg); border: 1px solid #b7e0c8;
+  padding: 3px 8px; font-size: 9px; color: var(--green); letter-spacing: .08em;
+}
+.ldot { width: 5px; height: 5px; border-radius: 50%; background: var(--green); animation: pulse 2s ease-in-out infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+#clock { color: var(--text3); font-size: 10px; }
+.rbtn {
+  background: transparent; border: 1px solid var(--border);
+  color: var(--text3); font-family: 'Geist Mono', monospace; font-size: 9px;
+  padding: 4px 10px; cursor: pointer; letter-spacing: .08em; text-transform: uppercase;
+  transition: all .2s;
+}
+.rbtn:hover { border-color: var(--border2); color: var(--text2); }
+.spin { animation: spin 1s linear infinite; display: inline-block; }
+@keyframes spin { from{transform:rotate(0)} to{transform:rotate(360deg)} }
+
+/* ── MARKET STATUS BANNER ── */
+.banner {
+  margin: 12px 16px 0;
+  border: 1px solid var(--border);
+  background: var(--bg2);
+  padding: 10px 16px;
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+}
+.banner-label {
+  font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--text3); margin-bottom: 3px;
+}
+.banner-val { font-size: 13px; font-weight: 700; color: var(--text); }
+.banner-chg { font-size: 10px; }
+.banner-divider { width: 1px; height: 32px; background: var(--border); }
+.status-pill {
+  padding: 4px 12px; font-size: 10px; font-weight: 600; letter-spacing: .06em;
+  text-transform: uppercase; border: 1px solid;
+}
+.pill-open { background: var(--green-bg); color: var(--green); border-color: #b7e0c8; }
+.pill-tight { background: var(--amber-bg); color: var(--amber); border-color: #f0c070; }
+.pill-closed { background: var(--red-bg); color: var(--red); border-color: #f0b8b2; }
+
+/* ── GRID ── */
+.dash { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; padding: 12px 16px; }
+.s2 { grid-column: span 2; }
+.s3 { grid-column: span 3; }
+.s4 { grid-column: 1/-1; }
+
+/* ── SECTION HEADER ── */
+.sec {
+  grid-column: 1/-1; display: flex; align-items: center; gap: 10px;
+  padding: 8px 0 4px; margin-top: 4px;
+}
+.sec-t {
+  font-size: 9px; letter-spacing: .18em; text-transform: uppercase;
+  color: var(--text3); white-space: nowrap; font-weight: 500;
+}
+.sec-l { flex: 1; height: 1px; background: var(--border); }
+
+/* ── CARD ── */
+.card {
+  background: var(--bg2); border: 1px solid var(--border);
+  padding: 12px 14px; position: relative; overflow: hidden;
+  transition: box-shadow .2s;
+}
+.card:hover { box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
+.card-accent { position: absolute; top: 0; left: 0; bottom: 0; width: 3px; }
+.ca-green { background: var(--green); }
+.ca-red { background: var(--red); }
+.ca-blue { background: var(--blue); }
+.ca-amber { background: var(--amber); }
+.ca-slate { background: var(--slate); }
+
+.lbl {
+  font-size: 9px; letter-spacing: .13em; text-transform: uppercase;
+  color: var(--text3); margin-bottom: 5px; font-weight: 500;
+}
+.val { font-size: 22px; font-weight: 700; color: var(--text); line-height: 1; margin-bottom: 3px; }
+.chg { font-size: 10px; margin-bottom: 5px; min-height: 14px; display: flex; align-items: center; gap: 3px; }
+.meta { font-size: 9px; color: var(--text3); line-height: 1.6; }
+.dated { font-size: 9px; color: var(--text3); margin-top: 6px; opacity: .7; }
+.spark { height: 36px; margin-top: 8px; }
+
+.up { color: var(--green); }
+.dn { color: var(--red); }
+.neu { color: var(--text3); }
+
+/* ── INLINE BADGE ── */
+.badge {
+  display: inline-block; padding: 1px 6px; font-size: 9px;
+  font-weight: 600; letter-spacing: .05em; text-transform: uppercase; border: 1px solid;
+}
+.badge-green { background: var(--green-bg); color: var(--green); border-color: #b7e0c8; }
+.badge-red   { background: var(--red-bg);   color: var(--red);   border-color: #f0b8b2; }
+.badge-amber { background: var(--amber-bg); color: var(--amber); border-color: #f0c070; }
+.badge-blue  { background: var(--blue-bg);  color: var(--blue);  border-color: #bfcfff; }
+
+/* ── TABLE CARD ── */
+.tbl { width: 100%; border-collapse: collapse; margin-top: 8px; }
+.tbl th {
+  font-size: 9px; color: var(--text3); letter-spacing: .1em; text-transform: uppercase;
+  text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--border);
+  font-weight: 500;
+}
+.tbl td { padding: 6px 6px; font-size: 11px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.tbl tr:last-child td { border-bottom: none; }
+.tbl tr:hover td { background: var(--bg3); }
+.bbar { height: 3px; background: var(--bg4); width: 60px; }
+.bfill { height: 100%; transition: width .8s; }
+
+/* ── VIX GAUGE ── */
+.gauge-wrap { margin-top: 10px; }
+.gauge-track {
+  height: 6px;
+  background: linear-gradient(to right, #1a7a4a, #84cc16, #f5c518, #f97316, #c0392b);
+  border-radius: 3px; position: relative;
+}
+.gauge-mk {
+  position: absolute; top: -4px; width: 13px; height: 13px; border-radius: 50%;
+  background: var(--bg2); border: 2px solid var(--text); transform: translateX(-50%);
+  transition: left .8s ease; box-shadow: 0 1px 4px rgba(0,0,0,.2);
+}
+.gauge-labels { display: flex; justify-content: space-between; font-size: 8px; color: var(--text3); margin-top: 4px; }
+
+/* ── WINDOW SIGNAL ── */
+.window-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.wrow {
+  background: var(--bg3); border: 1px solid var(--border);
+  padding: 8px 10px; display: flex; flex-direction: column; gap: 3px;
+}
+.wrow-label { font-size: 9px; color: var(--text3); letter-spacing: .1em; text-transform: uppercase; }
+.wrow-val { font-size: 13px; font-weight: 700; }
+.wrow-signal { font-size: 9px; font-weight: 600; }
+
+/* ── LBO METRICS ── */
+.lbo-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; margin-top: 8px; }
+.lbo-cell {
+  background: var(--bg3); border: 1px solid var(--border); padding: 8px 10px;
+}
+.lbo-lbl { font-size: 9px; color: var(--text3); letter-spacing: .1em; text-transform: uppercase; margin-bottom: 3px; }
+.lbo-val { font-size: 14px; font-weight: 700; }
+.lbo-sub { font-size: 9px; color: var(--text3); margin-top: 2px; }
+
+/* ── STATUS BAR ── */
+.sbar {
+  background: var(--bg2); border-top: 1px solid var(--border);
+  padding: 5px 20px; display: flex; justify-content: space-between;
+  font-size: 9px; color: var(--text3); flex-wrap: wrap; gap: 4px;
+  letter-spacing: .06em;
+}
+
+/* ── ANALYST NOTE ── */
+.note-box {
+  background: var(--amber-bg); border: 1px solid #f0c070;
+  padding: 10px 14px; margin-top: 8px;
+  font-family: 'Lora', serif; font-size: 11px; color: var(--amber);
+  font-style: italic; line-height: 1.6;
+}
+.note-label {
+  font-family: 'Geist Mono', monospace; font-style: normal;
+  font-size: 9px; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--amber); margin-bottom: 4px; font-weight: 600;
+}
+
+/* ── CURVE ── */
+.cwrap { height: 110px; margin-top: 8px; }
+
+/* ── RESPONSIVE ── */
+@media(max-width:960px){ .dash{grid-template-columns:repeat(2,1fr)} .s4{grid-column:span 2} .s3{grid-column:span 2} }
+@media(max-width:560px){ .dash{grid-template-columns:1fr} .s2,.s3,.s4{grid-column:span 1} }
+</style>
+</head>
+<body>
+
+<!-- ══ SETUP ══ -->
+<div id="setup">
+  <div class="setup-box">
+    <div class="setup-eyebrow">IB · PE · Markets Intelligence</div>
+    <div class="setup-title">Market Conditions Dashboard</div>
+    <div class="setup-sub">
+      Tracks deal window signals, credit spreads, volatility, and LBO metrics in one view.<br>
+      Enter your FRED API key to load live data.
+      <br><br><a href="https://fred.stlouisfed.org/docs/api/api_key.html" target="_blank">Get a free FRED key →</a>
+    </div>
+    <div class="inp-row">
+      <input id="apiInput" class="inp" type="text" placeholder="Paste your 32-character FRED API key" maxlength="32" autocomplete="off">
+      <button class="btn-primary" onclick="startWithKey()">Load →</button>
+    </div>
+    <div id="setup-err"></div>
+    <button class="btn-ghost" onclick="startDemo()">Preview with demo data</button>
+    <div class="setup-note">Key is used only to call api.stlouisfed.org directly from your browser. Never stored.</div>
+  </div>
+</div>
+
+<!-- ══ APP ══ -->
+<div id="app">
+
+  <div class="header">
+    <div class="header-left">
+      <span class="header-title">Market Conditions</span>
+      <span class="header-sep">·</span>
+      <span class="header-sub">IB · PE · Deal Window Intelligence</span>
+    </div>
+    <div class="header-right">
+      <div class="live-pill"><div class="ldot"></div>LIVE</div>
+      <span id="clock"></span>
+      <button class="rbtn" id="rbtn" onclick="refreshAll()"><span id="rbtn-icon">↻</span> Refresh</button>
+    </div>
+  </div>
+
+  <!-- DEAL WINDOW BANNER -->
+  <div class="banner">
+    <div>
+      <div class="banner-label">Deal Window Status</div>
+      <div id="window-status" class="status-pill pill-open">OPEN</div>
+    </div>
+    <div class="banner-divider"></div>
+    <div>
+      <div class="banner-label">S&amp;P 500</div>
+      <div class="banner-val" id="b-spy">—</div>
+    </div>
+    <div class="banner-divider"></div>
+    <div>
+      <div class="banner-label">VIX</div>
+      <div class="banner-val" id="b-vix">—</div>
+      <div class="banner-chg" id="b-vix-chg"></div>
+    </div>
+    <div class="banner-divider"></div>
+    <div>
+      <div class="banner-label">HY Spread</div>
+      <div class="banner-val" id="b-hy">—</div>
+    </div>
+    <div class="banner-divider"></div>
+    <div>
+      <div class="banner-label">10Y Yield</div>
+      <div class="banner-val" id="b-t10">—</div>
+    </div>
+    <div class="banner-divider"></div>
+    <div>
+      <div class="banner-label">Fed Funds</div>
+      <div class="banner-val" id="b-fed">—</div>
+    </div>
+    <div class="banner-divider"></div>
+    <div>
+      <div class="banner-label">SOFR</div>
+      <div class="banner-val" id="b-sofr">—</div>
+    </div>
+  </div>
+
+  <div class="dash">
+
+    <!-- ── EQUITY & VOLATILITY ── -->
+    <div class="sec"><span class="sec-t">Equity Markets &amp; Volatility</span><div class="sec-l"></div></div>
+
+    <!-- VIX -->
+    <div class="card">
+      <div class="card-accent ca-red"></div>
+      <div class="lbl">VIX — Fear Index</div>
+      <div class="val" id="v-vix">—</div>
+      <div class="chg" id="g-vix"></div>
+      <div class="gauge-wrap">
+        <div class="gauge-track"><div class="gauge-mk" id="vix-mk" style="left:30%"></div></div>
+        <div class="gauge-labels"><span>CALM &lt;12</span><span>NORMAL</span><span>STRESS &gt;30</span></div>
+      </div>
+      <div class="meta" style="margin-top:8px">
+        IPO/ECM window: <span id="ecm-signal" class="badge badge-green">OPEN</span>
+      </div>
+      <div class="dated" id="d-vix"></div>
+      <div class="spark"><canvas id="sk-vix"></canvas></div>
+    </div>
+
+    <!-- 10Y Treasury -->
+    <div class="card">
+      <div class="card-accent ca-blue"></div>
+      <div class="lbl">10Y Treasury Yield</div>
+      <div class="val" id="v-t10">—</div>
+      <div class="chg" id="g-t10"></div>
+      <div class="meta">
+        LBO cost of debt proxy<br>
+        Equity risk premium impact
+      </div>
+      <div class="dated" id="d-t10"></div>
+      <div class="spark"><canvas id="sk-t10"></canvas></div>
+    </div>
+
+    <!-- 2s10s Spread -->
+    <div class="card">
+      <div class="card-accent ca-blue"></div>
+      <div class="lbl">2s10s Yield Spread</div>
+      <div class="val" id="v-spread">—</div>
+      <div class="chg" id="g-spread"></div>
+      <div class="meta">
+        Curve shape signals<br>economic outlook
+      </div>
+      <div id="inv-note" style="margin-top:6px;display:none" class="badge badge-red">INVERTED</div>
+      <div class="dated" id="d-spread"></div>
+      <div class="spark"><canvas id="sk-spread"></canvas></div>
+    </div>
+
+    <!-- Real Yield -->
+    <div class="card">
+      <div class="card-accent ca-blue"></div>
+      <div class="lbl">Real 10Y Yield (TIPS)</div>
+      <div class="val" id="v-real">—</div>
+      <div class="chg" id="g-real"></div>
+      <div class="meta">
+        Financial conditions proxy<br>
+        High real yields = tight conditions
+      </div>
+      <div class="dated" id="d-real"></div>
+      <div class="spark"><canvas id="sk-real"></canvas></div>
+    </div>
+
+    <!-- ── CREDIT MARKETS ── -->
+    <div class="sec"><span class="sec-t">Credit Markets — Deal Financing Conditions</span><div class="sec-l"></div></div>
+
+    <!-- HY Spread -->
+    <div class="card">
+      <div class="card-accent ca-amber"></div>
+      <div class="lbl">HY Spread (OAS)</div>
+      <div class="val" id="v-hy">—</div>
+      <div class="chg" id="g-hy"></div>
+      <div class="meta">
+        LBO financing window<br>
+        &lt;350bps = open · &gt;600bps = closed
+      </div>
+      <div class="dated" id="d-hy"></div>
+      <div class="spark"><canvas id="sk-hy"></canvas></div>
+    </div>
+
+    <!-- IG Spread -->
+    <div class="card">
+      <div class="card-accent ca-amber"></div>
+      <div class="lbl">IG Spread (OAS)</div>
+      <div class="val" id="v-ig">—</div>
+      <div class="chg" id="g-ig"></div>
+      <div class="meta">
+        Investment grade issuance<br>
+        DCM execution conditions
+      </div>
+      <div class="dated" id="d-ig"></div>
+      <div class="spark"><canvas id="sk-ig"></canvas></div>
+    </div>
+
+    <!-- SOFR -->
+    <div class="card">
+      <div class="card-accent ca-amber"></div>
+      <div class="lbl">SOFR (Overnight)</div>
+      <div class="val" id="v-sofr">—</div>
+      <div class="chg" id="g-sofr"></div>
+      <div class="meta">
+        Leveraged loan base rate<br>
+        LBO interest burden driver
+      </div>
+      <div class="dated" id="d-sofr"></div>
+      <div class="spark"><canvas id="sk-sofr"></canvas></div>
+    </div>
+
+    <!-- Term Premium -->
+    <div class="card">
+      <div class="card-accent ca-amber"></div>
+      <div class="lbl">10Y Term Premium</div>
+      <div class="val" id="v-tp">—</div>
+      <div class="chg" id="g-tp"></div>
+      <div class="meta">
+        ACM Model · Duration risk<br>
+        Affects long-dated financing
+      </div>
+      <div class="dated" id="d-tp"></div>
+      <div class="spark"><canvas id="sk-tp"></canvas></div>
+    </div>
+
+    <!-- ── LBO DEAL CONDITIONS ── -->
+    <div class="sec"><span class="sec-t">LBO Deal Conditions Snapshot</span><div class="sec-l"></div></div>
+
+    <div class="card s2">
+      <div class="card-accent ca-slate"></div>
+      <div class="lbl">LBO Market Conditions</div>
+      <div class="lbo-grid" id="lbo-grid">
+        <div class="lbo-cell"><div class="lbo-lbl">Leveraged Loan Base</div><div class="lbo-val" id="lbo-base">—</div><div class="lbo-sub">SOFR + ~300bps typical spread</div></div>
+        <div class="lbo-cell"><div class="lbo-lbl">All-in LBO Cost of Debt</div><div class="lbo-val" id="lbo-allin">—</div><div class="lbo-sub">Base + avg HY spread equiv.</div></div>
+        <div class="lbo-cell"><div class="lbo-lbl">Debt Affordability</div><div class="lbo-val" id="lbo-afford">—</div><div class="lbo-sub">vs. 5yr avg cost of debt</div></div>
+        <div class="lbo-cell"><div class="lbo-lbl">Entry Multiple Pressure</div><div class="lbo-val" id="lbo-mult">—</div><div class="lbo-sub">Higher rates compress EV/EBITDA</div></div>
+        <div class="lbo-cell"><div class="lbo-lbl">Exit Multiple Outlook</div><div class="lbo-val" id="lbo-exit">—</div><div class="lbo-sub">Based on rate trajectory</div></div>
+        <div class="lbo-cell"><div class="lbo-lbl">IRR Sensitivity</div><div class="lbo-val" id="lbo-irr">—</div><div class="lbo-sub">Rate delta vs. 12mo ago</div></div>
+      </div>
+    </div>
+
+    <!-- Deal Window Scorecard -->
+    <div class="card s2">
+      <div class="card-accent ca-green"></div>
+      <div class="lbl">Deal Window Scorecard</div>
+      <table class="tbl" id="scorecard-tbl">
+        <thead><tr><th>SIGNAL</th><th>VALUE</th><th>STATUS</th><th>IMPLICATION</th></tr></thead>
+        <tbody id="scorecard-body">
+          <tr><td colspan="4" style="color:var(--text3);padding:10px 6px">Loading signals…</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ── MACRO BACKDROP ── -->
+    <div class="sec"><span class="sec-t">Macro Backdrop</span><div class="sec-l"></div></div>
+
+    <div class="card">
+      <div class="card-accent ca-slate"></div>
+      <div class="lbl">Core PCE YoY</div>
+      <div class="val" id="v-pce">—</div>
+      <div class="chg" id="g-pce"></div>
+      <div class="meta">Fed's inflation target 2%<br>Drives rate path</div>
+      <div class="dated" id="d-pce"></div>
+      <div class="spark"><canvas id="sk-pce"></canvas></div>
+    </div>
+
+    <div class="card">
+      <div class="card-accent ca-slate"></div>
+      <div class="lbl">5Y Inflation Breakeven</div>
+      <div class="val" id="v-be5">—</div>
+      <div class="chg" id="g-be5"></div>
+      <div class="meta">Market implied inflation<br>Revenue growth assumption</div>
+      <div class="dated" id="d-be5"></div>
+      <div class="spark"><canvas id="sk-be5"></canvas></div>
+    </div>
+
+    <div class="card">
+      <div class="card-accent ca-slate"></div>
+      <div class="lbl">Fed Funds Rate</div>
+      <div class="val" id="v-fed">—</div>
+      <div class="chg" id="g-fed"></div>
+      <div class="meta">Policy rate · Discount rate<br>anchor for all valuations</div>
+      <div class="dated" id="d-fed"></div>
+      <div class="spark"><canvas id="sk-fed"></canvas></div>
+    </div>
+
+    <div class="card">
+      <div class="card-accent ca-slate"></div>
+      <div class="lbl">10Y Breakeven</div>
+      <div class="val" id="v-be10">—</div>
+      <div class="chg" id="g-be10"></div>
+      <div class="meta">Long-run inflation expectations<br>Portfolio company EBITDA growth</div>
+      <div class="dated" id="d-be10"></div>
+      <div class="spark"><canvas id="sk-be10"></canvas></div>
+    </div>
+
+    <!-- ── ANALYST NOTE ── -->
+    <div class="sec"><span class="sec-t">Analyst Context</span><div class="sec-l"></div></div>
+
+    <div class="card s4" style="padding:14px 16px">
+      <div class="card-accent ca-amber"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px">
+        <div>
+          <div class="lbl">ECM / IPO Window</div>
+          <div id="note-ecm" style="font-family:'Lora',serif;font-size:11px;color:var(--text2);line-height:1.7;margin-top:4px">
+            Loading context…
+          </div>
+        </div>
+        <div>
+          <div class="lbl">DCM / Leveraged Finance</div>
+          <div id="note-dcm" style="font-family:'Lora',serif;font-size:11px;color:var(--text2);line-height:1.7;margin-top:4px">
+            Loading context…
+          </div>
+        </div>
+        <div>
+          <div class="lbl">M&amp;A / PE Buyout</div>
+          <div id="note-pe" style="font-family:'Lora',serif;font-size:11px;color:var(--text2);line-height:1.7;margin-top:4px">
+            Loading context…
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="sbar">
+    <span>SOURCE: FRED / ST. LOUIS FED</span>
+    <span>SERIES LOADED: <span id="s-count">0</span></span>
+    <span id="s-refresh">—</span>
+    <span>AUTO-REFRESH: 15 MIN</span>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════
+let KEY = '', IS_DEMO = false, loaded = 0, refreshTimer = null;
+const FRED = 'https://api.stlouisfed.org/fred/series/observations';
+const PROXY = 'https://corsproxy.io/?';
+let cachedData = {};
+
+const IDS = {
+  VIX:'VIXCLS', T2Y:'DGS2', T10Y:'DGS10', REAL10:'DFII10',
+  HY:'BAMLH0A0HYM2', IG:'BAMLC0A0CM', SOFR:'SOFR', TP:'THREEFYTP10',
+  PCE:'PCEPILFE', BE5:'T5YIE', BE10:'T10YIE', FED:'FEDFUNDS',
+};
+
+// ═══════════════════════════════════════════
+//  CLOCK
+// ═══════════════════════════════════════════
+function tick(){
+  const n=new Date();
+  document.getElementById('clock').textContent=
+    n.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})+' · '+
+    n.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false});
+}
+setInterval(tick,1000); tick();
+
+// ═══════════════════════════════════════════
+//  SETUP
+// ═══════════════════════════════════════════
+document.getElementById('apiInput').addEventListener('keydown',e=>{ if(e.key==='Enter') startWithKey(); });
+
+function startWithKey(){
+  const k=document.getElementById('apiInput').value.trim();
+  if(k.length<20){ document.getElementById('setup-err').textContent='⚠ Key too short — FRED keys are 32 characters.'; return; }
+  KEY=k; IS_DEMO=false;
+  document.getElementById('setup').style.display='none';
+  document.getElementById('app').style.display='block';
+  loadAll();
+}
+function startDemo(){
+  IS_DEMO=true;
+  document.getElementById('setup').style.display='none';
+  document.getElementById('app').style.display='block';
+  loadDemoData();
+}
+
+// ═══════════════════════════════════════════
+//  FRED FETCH
+// ═══════════════════════════════════════════
+async function fredFetch(id, limit=60){
+  const params=`series_id=${id}&api_key=${KEY}&file_type=json&sort_order=desc&limit=${limit}&observation_start=2019-01-01`;
+  const direct=`${FRED}?${params}`;
+  const proxy=`${PROXY}${encodeURIComponent(direct)}`;
+  async function parse(r){
+    if(!r.ok) throw new Error(`HTTP ${r.status}`);
+    const d=await r.json();
+    if(d.error_message) throw new Error(d.error_message);
+    const obs=(d.observations||[]).filter(o=>o.value!=='.');
+    if(!obs.length) throw new Error('No data: '+id);
+    return obs.reverse();
+  }
+  try{ return await parse(await fetch(direct)); }
+  catch(e){ console.info('[proxy]',id,e.message); return await parse(await fetch(proxy)); }
+}
+
+async function get2(id,limit=60){
+  const obs=await fredFetch(id,limit);
+  return {obs,last:obs[obs.length-1],prev:obs[obs.length-2]};
+}
+
+// ═══════════════════════════════════════════
+//  SPARKLINE
+// ═══════════════════════════════════════════
+function spark(id,data,color='#1d4ed8'){
+  const c=document.getElementById(id);
+  if(!c||!data?.length) return;
+  const dpr=devicePixelRatio||1;
+  const W=c.offsetWidth||200, H=c.offsetHeight||36;
+  c.width=W*dpr; c.height=H*dpr;
+  const ctx=c.getContext('2d'); ctx.scale(dpr,dpr);
+  const vals=data.map(d=>parseFloat(d.value));
+  const mn=Math.min(...vals), mx=Math.max(...vals), rng=mx-mn||1;
+  const pts=vals.map((v,i)=>({x:(i/(vals.length-1))*W,y:H-((v-mn)/rng)*(H*.78)-H*.11}));
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,color+'28'); g.addColorStop(1,color+'00');
+  ctx.beginPath(); ctx.moveTo(pts[0].x,H);
+  pts.forEach(p=>ctx.lineTo(p.x,p.y));
+  ctx.lineTo(pts[pts.length-1].x,H); ctx.closePath();
+  ctx.fillStyle=g; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(pts[0].x,pts[0].y);
+  pts.forEach(p=>ctx.lineTo(p.x,p.y));
+  ctx.strokeStyle=color; ctx.lineWidth=1.5; ctx.stroke();
+  const lp=pts[pts.length-1];
+  ctx.beginPath(); ctx.arc(lp.x,lp.y,2.5,0,Math.PI*2);
+  ctx.fillStyle=color; ctx.fill();
+}
+
+// ═══════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════
+function fmt(v,d=2){ return parseFloat(v).toFixed(d); }
+function fmtDate(d){ return new Date(d+'T00:00:00').toLocaleDateString('en-US',{month:'short',year:'numeric'}); }
+
+function chgHtml(last,prev,isBps=false){
+  if(!prev) return '<span class="neu">—</span>';
+  const lv=parseFloat(last.value),pv=parseFloat(prev.value),diff=lv-pv;
+  const arrow=diff>0?'▲':diff<0?'▼':'—', cls=diff>0?'up':diff<0?'dn':'neu';
+  const str=isBps?(diff>0?'+':'')+fmt(diff*100,1)+'bps':(diff>0?'+':'')+fmt(diff)+'%';
+  return `<span class="${cls}">${arrow} ${str} vs prev</span>`;
+}
+
+function findYearAgo(obs,refDate){
+  const ref=new Date(refDate+'T00:00:00');
+  return obs.slice().reverse().find(o=>{
+    const days=Math.abs((ref-new Date(o.date+'T00:00:00'))/(864e5));
+    return days>=330&&days<=400;
+  });
+}
+
+function yoy(last,ya){
+  return ((parseFloat(last.value)-parseFloat(ya.value))/parseFloat(ya.value))*100;
+}
+
+function incLoaded(){ loaded++; document.getElementById('s-count').textContent=loaded; }
+
+// ═══════════════════════════════════════════
+//  DEAL WINDOW ANALYSIS
+// ═══════════════════════════════════════════
+function analyzeDealWindow(data){
+  const vix=data.vix, hy=data.hy, ig=data.ig, sofr=data.sofr, t10=data.t10, fed=data.fed;
+  const signals=[];
+  let score=0, maxScore=0;
+
+  // VIX
+  maxScore+=2;
+  if(vix<15){score+=2;signals.push(['VIX',vix.toFixed(1),'FAVORABLE','Low vol — ECM/IPO window wide open','badge-green']);}
+  else if(vix<20){score+=1.5;signals.push(['VIX',vix.toFixed(1),'NORMAL','Moderate vol — deals executable','badge-green']);}
+  else if(vix<25){score+=1;signals.push(['VIX',vix.toFixed(1),'CAUTION','Elevated vol — selective issuance','badge-amber']);}
+  else{signals.push(['VIX',vix.toFixed(1),'STRESSED','High vol — ECM window largely closed','badge-red']);}
+
+  // HY spread
+  maxScore+=2;
+  if(hy<300){score+=2;signals.push(['HY Spread',Math.round(hy)+'bps','FAVORABLE','Tight spreads — LBO financing wide open','badge-green']);}
+  else if(hy<400){score+=1.5;signals.push(['HY Spread',Math.round(hy)+'bps','NORMAL','Normal spreads — LBO market functional','badge-green']);}
+  else if(hy<550){score+=0.5;signals.push(['HY Spread',Math.round(hy)+'bps','CAUTION','Wide spreads — LBO financing costly','badge-amber']);}
+  else{signals.push(['HY Spread',Math.round(hy)+'bps','STRESSED','Very wide — LBO market effectively closed','badge-red']);}
+
+  // IG spread
+  maxScore+=1;
+  if(ig<100){score+=1;signals.push(['IG Spread',Math.round(ig)+'bps','FAVORABLE','Tight IG — DCM window open','badge-green']);}
+  else if(ig<150){score+=0.7;signals.push(['IG Spread',Math.round(ig)+'bps','NORMAL','Normal IG — DCM execution fine','badge-green']);}
+  else{score+=0.2;signals.push(['IG Spread',Math.round(ig)+'bps','CAUTION','Wide IG — DCM becoming expensive','badge-amber']);}
+
+  // Rate level
+  maxScore+=1;
+  if(sofr<3){score+=1;signals.push(['SOFR',sofr.toFixed(2)+'%','FAVORABLE','Low base rate — LBO returns easier to achieve','badge-green']);}
+  else if(sofr<5){score+=0.6;signals.push(['SOFR',sofr.toFixed(2)+'%','ELEVATED','Elevated SOFR — rate burden on LBO targets','badge-amber']);}
+  else{score+=0.2;signals.push(['SOFR',sofr.toFixed(2)+'%','HIGH','High base rate — LBO debt service challenging','badge-red']);}
+
+  // 10Y
+  maxScore+=1;
+  if(t10<3.5){score+=1;signals.push(['10Y Yield',t10.toFixed(2)+'%','FAVORABLE','Low long rates — strong equity valuations','badge-green']);}
+  else if(t10<4.5){score+=0.6;signals.push(['10Y Yield',t10.toFixed(2)+'%','MODERATE','Moderate rates — some multiple compression','badge-amber']);}
+  else{score+=0.2;signals.push(['10Y Yield',t10.toFixed(2)+'%','HEADWIND','High long rates — meaningful multiple pressure','badge-red']);}
+
+  // Overall
+  const pct=score/maxScore;
+  let status, cls;
+  if(pct>0.75){status='OPEN'; cls='pill-open';}
+  else if(pct>0.45){status='SELECTIVE'; cls='pill-tight';}
+  else{status='CLOSED'; cls='pill-closed';}
+
+  const el=document.getElementById('window-status');
+  el.textContent=status; el.className='status-pill '+cls;
+
+  // Scorecard
+  document.getElementById('scorecard-body').innerHTML=signals.map(([sig,val,st,impl,bc])=>
+    `<tr>
+      <td style="color:var(--text2);font-weight:500">${sig}</td>
+      <td style="font-weight:700">${val}</td>
+      <td><span class="badge ${bc}">${st}</span></td>
+      <td style="color:var(--text3);font-size:10px">${impl}</td>
+    </tr>`
+  ).join('');
+
+  // Analyst notes
+  const vixNote = vix<18 ? 'Low volatility supports IPO and equity follow-on activity. Market receptive to new issuance.' : vix<25 ? 'Moderate volatility — deals require strong fundamentals and clear equity story.' : 'Elevated volatility has largely closed the IPO window. Only defensive names with clear catalysts printing.';
+  const hyNote = hy<350 ? 'Tight HY spreads support leveraged buyout financing. All-in LBO cost of debt remains manageable.' : hy<500 ? 'Spread widening has increased LBO cost of debt. Selective execution possible for quality credits.' : 'Stressed credit markets significantly impair LBO feasibility. Leveraged finance market largely shut.';
+  const peNote = (sofr+3)< 8 ? 'All-in debt costs support deal execution. PE sponsors able to achieve target returns with reasonable leverage.' : 'High financing costs compressing LBO returns. PE sponsors focusing on operational value creation over financial engineering.';
+
+  document.getElementById('note-ecm').textContent=vixNote;
+  document.getElementById('note-dcm').textContent=hyNote;
+  document.getElementById('note-pe').textContent=peNote;
+
+  // LBO metrics
+  const lboBase=sofr;
+  const allIn=sofr+3.0;
+  const fiveyrAvg=5.5;
+  document.getElementById('lbo-base').textContent=lboBase.toFixed(2)+'%';
+  document.getElementById('lbo-base').className='lbo-val '+(lboBase<4?'up':'dn');
+  document.getElementById('lbo-allin').textContent=allIn.toFixed(2)+'%';
+  document.getElementById('lbo-allin').className='lbo-val '+(allIn<7?'up':allIn<9?'':'dn');
+  const affordDiff=allIn-fiveyrAvg;
+  document.getElementById('lbo-afford').textContent=(affordDiff>0?'+':'')+affordDiff.toFixed(2)+'%';
+  document.getElementById('lbo-afford').className='lbo-val '+(affordDiff<0?'up':'dn');
+  document.getElementById('lbo-mult').innerHTML=t10>4.5?'<span class="dn">HEADWIND</span>':t10>3.5?'<span style="color:var(--amber)">MODERATE</span>':'<span class="up">TAILWIND</span>';
+  document.getElementById('lbo-exit').innerHTML=hy<400?'<span class="up">SUPPORTIVE</span>':hy<550?'<span style="color:var(--amber)">UNCERTAIN</span>':'<span class="dn">CHALLENGED</span>';
+  const irrSensitivity=(allIn-fiveyrAvg)>0?'−'+(Math.abs(affordDiff)*0.8).toFixed(1)+'pp':'+'+(Math.abs(affordDiff)*0.8).toFixed(1)+'pp vs avg';
+  document.getElementById('lbo-irr').innerHTML=affordDiff>0?`<span class="dn">${irrSensitivity}</span>`:`<span class="up">${irrSensitivity}</span>`;
+
+  // VIX gauge
+  const vixPct=Math.min(100,Math.max(0,(vix/50)*100));
+  document.getElementById('vix-mk').style.left=vixPct+'%';
+  const ecmEl=document.getElementById('ecm-signal');
+  if(vix<18){ecmEl.textContent='OPEN';ecmEl.className='badge badge-green';}
+  else if(vix<25){ecmEl.textContent='SELECTIVE';ecmEl.className='badge badge-amber';}
+  else{ecmEl.textContent='CLOSED';ecmEl.className='badge badge-red';}
+}
+
+// ═══════════════════════════════════════════
+//  LOADERS
+// ═══════════════════════════════════════════
+async function loadSimple(fredId,domId,color,isBps=false,suffix='%'){
+  try{
+    const {obs,last,prev}=await get2(fredId);
+    const val=parseFloat(last.value);
+    document.getElementById(`v-${domId}`).textContent=isBps?Math.round(val)+'bps':fmt(val)+suffix;
+    document.getElementById(`g-${domId}`).innerHTML=chgHtml(last,prev,isBps);
+    document.getElementById(`d-${domId}`).textContent='As of '+fmtDate(last.date);
+    spark(`sk-${domId}`,obs.slice(-40),color);
+    cachedData[domId]=val;
+    incLoaded();
+    return val;
+  }catch(e){
+    document.getElementById(`v-${domId}`).innerHTML='<span style="color:var(--red)">ERR</span>';
+    if(document.getElementById(`d-${domId}`)) document.getElementById(`d-${domId}`).textContent=e.message;
+    console.error(domId,e);
+    return null;
+  }
+}
+
+async function loadPCE(){
+  try{
+    const obs=await fredFetch(IDS.PCE,30);
+    const last=obs[obs.length-1],prev=obs[obs.length-2];
+    const ya=findYearAgo(obs,last.date),pya=findYearAgo(obs,prev?.date);
+    if(!ya) throw new Error('No year-ago data');
+    const yoyVal=yoy(last,ya);
+    const prevYoyVal=pya?yoy(prev,pya):null;
+    document.getElementById('v-pce').textContent=fmt(yoyVal)+'%';
+    if(prevYoyVal){
+      const diff=yoyVal-prevYoyVal;
+      const arrow=diff>0?'▲':diff<0?'▼':'—', cls=diff>0?'up':diff<0?'dn':'neu';
+      document.getElementById('g-pce').innerHTML=`<span class="${cls}">${arrow} ${diff>0?'+':''}${fmt(diff,2)}pp</span>`;
+    }
+    document.getElementById('d-pce').textContent='As of '+fmtDate(last.date);
+    const sparkData=[];
+    for(let i=13;i<obs.length;i++){
+      const o=obs[i],ya2=findYearAgo(obs.slice(0,i),o.date);
+      if(ya2) sparkData.push({value:yoy(o,ya2).toFixed(3)});
+    }
+    spark('sk-pce',sparkData.length>3?sparkData:obs.slice(-20),'#374151');
+    incLoaded();
+  }catch(e){ document.getElementById('v-pce').innerHTML='<span style="color:var(--red)">ERR</span>'; }
+}
+
+async function loadSpread(){
+  try{
+    const [r2,r10]=await Promise.all([get2(IDS.T2Y,5),get2(IDS.T10Y,5)]);
+    const s=(parseFloat(r10.last.value)-parseFloat(r2.last.value))*100;
+    const sp=document.getElementById('v-spread');
+    sp.textContent=(s>=0?'+':'')+Math.round(s)+'bps';
+    sp.className='val '+(s<0?'dn':s<30?'':'up');
+    document.getElementById('g-spread').innerHTML=`<span class="${s<0?'dn':s<30?'':'up'}">${s<0?'INVERTED':s<30?'FLAT':'NORMAL'}</span>`;
+    document.getElementById('d-spread').textContent='As of '+fmtDate(r10.last.date);
+    const inv=document.getElementById('inv-note');
+    inv.style.display=s<0?'inline-block':'none';
+    // mini sparkline from stored obs
+    spark('sk-spread',[{value:(s/100).toFixed(4)}],'#1d4ed8');
+    incLoaded();
+  }catch(e){ document.getElementById('v-spread').innerHTML='<span style="color:var(--red)">ERR</span>'; }
+}
+
+// ═══════════════════════════════════════════
+//  LOAD ALL
+// ═══════════════════════════════════════════
+async function loadAll(){
+  loaded=0; document.getElementById('s-count').textContent='0';
+  const btn=document.getElementById('rbtn');
+  btn.innerHTML='<span class="spin">↻</span> Loading';
+
+  const results = await Promise.allSettled([
+    loadSimple(IDS.VIX,'vix','#c0392b'),
+    loadSimple(IDS.T10Y,'t10','#1d4ed8'),
+    loadSimple(IDS.REAL10,'real','#1d4ed8'),
+    loadSimple(IDS.HY,'hy','#b45309',true,'bps'),
+    loadSimple(IDS.IG,'ig','#b45309',true,'bps'),
+    loadSimple(IDS.SOFR,'sofr','#b45309'),
+    loadSimple(IDS.TP,'tp','#374151'),
+    loadSimple(IDS.BE5,'be5','#374151'),
+    loadSimple(IDS.BE10,'be10','#374151'),
+    loadSimple(IDS.FED,'fed','#374151'),
+    loadPCE(),
+    loadSpread(),
+  ]);
+
+  // Banner
+  if(cachedData.t10) document.getElementById('b-t10').textContent=fmt(cachedData.t10)+'%';
+  if(cachedData.vix){
+    document.getElementById('b-vix').textContent=fmt(cachedData.vix);
+    document.getElementById('b-vix-chg').className=cachedData.vix>20?'dn':'up';
+  }
+  if(cachedData.hy) document.getElementById('b-hy').textContent=Math.round(cachedData.hy)+'bps';
+  if(cachedData.fed) document.getElementById('b-fed').textContent=fmt(cachedData.fed)+'%';
+  if(cachedData.sofr) document.getElementById('b-sofr').textContent=fmt(cachedData.sofr)+'%';
+
+  // Analyze deal window once we have key data
+  if(cachedData.vix && cachedData.hy && cachedData.ig && cachedData.sofr && cachedData.t10 && cachedData.fed){
+    analyzeDealWindow({vix:cachedData.vix,hy:cachedData.hy,ig:cachedData.ig,sofr:cachedData.sofr,t10:cachedData.t10,fed:cachedData.fed});
+  }
+
+  btn.innerHTML='↻ Refresh';
+  const now=new Date();
+  document.getElementById('s-refresh').textContent='Last updated: '+now.toLocaleTimeString();
+  if(refreshTimer) clearTimeout(refreshTimer);
+  refreshTimer=setTimeout(loadAll,15*60*1000);
+}
+
+function refreshAll(){ if(IS_DEMO){loadDemoData();return;} cachedData={}; loadAll(); }
+
+// ═══════════════════════════════════════════
+//  DEMO DATA
+// ═══════════════════════════════════════════
+function mkS(base,n=30,vol=.1){
+  let v=base-vol*n/2;
+  return Array.from({length:n},()=>{v+=(Math.random()-.45)*vol;return{value:v.toFixed(3)};});
+}
+
+function loadDemoData(){
+  const D={vix:16.4,t10:4.45,real:2.21,hy:298,ig:89,sofr:5.30,tp:0.42,be5:2.31,be10:2.24,fed:5.33,pce:2.6};
+
+  [['vix',D.vix,''],['t10',D.t10,'%'],['real',D.real,'%'],['sofr',D.sofr,'%'],['tp',D.tp,'%'],['be5',D.be5,'%'],['be10',D.be10,'%'],['fed',D.fed,'%']].forEach(([id,v,s])=>{
+    document.getElementById(`v-${id}`).textContent=v.toFixed(2)+s;
+    document.getElementById(`g-${id}`).innerHTML='<span class="dn">▼ -0.05% vs prev</span>';
+    if(document.getElementById(`d-${id}`)) document.getElementById(`d-${id}`).textContent='Demo · Feb 2025';
+  });
+  [['hy',D.hy],['ig',D.ig]].forEach(([id,v])=>{
+    document.getElementById(`v-${id}`).textContent=Math.round(v)+'bps';
+    document.getElementById(`g-${id}`).innerHTML='<span class="up">▲ +2bps vs prev</span>';
+    if(document.getElementById(`d-${id}`)) document.getElementById(`d-${id}`).textContent='Demo · Feb 2025';
+  });
+  document.getElementById('v-pce').textContent=D.pce.toFixed(2)+'%';
+  document.getElementById('g-pce').innerHTML='<span class="dn">▼ -0.10pp</span>';
+  document.getElementById('d-pce').textContent='Demo · Jan 2025';
+
+  const colors={vix:'#c0392b',t10:'#1d4ed8',real:'#1d4ed8',hy:'#b45309',ig:'#b45309',sofr:'#b45309',tp:'#374151',be5:'#374151',be10:'#374151',fed:'#374151',pce:'#374151'};
+  const bases={vix:D.vix,t10:D.t10,real:D.real,hy:D.hy/100,ig:D.ig/100,sofr:D.sofr,tp:D.tp,be5:D.be5,be10:D.be10,fed:D.fed,pce:D.pce};
+  Object.entries(colors).forEach(([id,col])=>{ if(document.getElementById(`sk-${id}`)) spark(`sk-${id}`,mkS(bases[id],40,.1),col); });
+
+  document.getElementById('b-t10').textContent=D.t10.toFixed(2)+'%';
+  document.getElementById('b-vix').textContent=D.vix.toFixed(1);
+  document.getElementById('b-hy').textContent=Math.round(D.hy)+'bps';
+  document.getElementById('b-fed').textContent=D.fed.toFixed(2)+'%';
+  document.getElementById('b-sofr').textContent=D.sofr.toFixed(2)+'%';
+
+  // Spread
+  const s=(4.45-4.78)*100;
+  document.getElementById('v-spread').textContent=(s>=0?'+':'')+Math.round(s)+'bps';
+  document.getElementById('d-spread').textContent='Demo · Feb 2025';
+  document.getElementById('g-spread').innerHTML='<span class="dn">FLAT</span>';
+
+  analyzeDealWindow({vix:D.vix,hy:D.hy,ig:D.ig,sofr:D.sofr,t10:D.t10,fed:D.fed});
+  document.getElementById('s-count').textContent='12';
+  document.getElementById('s-refresh').textContent='Demo data loaded';
+}
+</script>
+
+<style>
+#install-banner {
+  display: none;
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  background: #fff;
+  border-top: 1px solid #e2e0d8;
+  padding: 12px 20px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  z-index: 9999;
+  box-shadow: 0 -4px 20px rgba(0,0,0,0.08);
+  font-family: 'Geist Mono', monospace;
+}
+.install-left { display: flex; align-items: center; gap: 12px; }
+.install-icon { width: 44px; height: 44px; background: #1a1916; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+.install-title { font-size: 13px; font-weight: 700; color: #1a1916; }
+.install-sub { font-size: 10px; color: #9b9890; letter-spacing: .04em; }
+.install-btn { background: #1a1916; color: #fff; border: none; font-family: 'Geist Mono', monospace; font-size: 10px; font-weight: 700; padding: 10px 18px; cursor: pointer; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.install-dismiss { background: transparent; border: none; color: #9b9890; font-size: 18px; cursor: pointer; padding: 4px 8px; }
+</style>
+
+<div id="install-banner">
+  <div class="install-left">
+    <div class="install-icon">📊</div>
+    <div>
+      <div class="install-title">Market IQ</div>
+      <div class="install-sub">Add to home screen for instant access</div>
+    </div>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <button class="install-btn" onclick="installApp()">Install App</button>
+    <button class="install-dismiss" onclick="document.getElementById('install-banner').style.display='none'">×</button>
+  </div>
+</div>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      console.log('SW registered:', reg.scope);
+    }).catch(err => console.log('SW error:', err));
+  });
+}
+
+// PWA install prompt
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  // Show install banner after 3 seconds
+  setTimeout(() => {
+    const banner = document.getElementById('install-banner');
+    if (banner) banner.style.display = 'flex';
+  }, 3000);
+});
+
+function installApp() {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(() => {
+      deferredPrompt = null;
+      const banner = document.getElementById('install-banner');
+      if (banner) banner.style.display = 'none';
+    });
+  }
+}
+
+window.addEventListener('appinstalled', () => {
+  const banner = document.getElementById('install-banner');
+  if (banner) banner.style.display = 'none';
+});
+</script>
+</body>
+</html>
